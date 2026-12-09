@@ -1,0 +1,4 @@
+project_id = "aegis-cloud-ops"
+
+[functions.check-endpoints]
+verify_jwt = false
