@@ -1,5 +1,10 @@
 # 🛡️ Aegis Cloud Ops — Observabilidade SRE, Segurança & Governança FinOps
 
+<img width="864" height="1152" alt="image_8ebe9e20 (1)" src="https://github.com/user-attachments/assets/2ef7790a-a80f-41c4-9dbf-1d31ac2992d9" />
+
+
+🌐 **Acesse a Plataforma Oficial em Produção:**https://aegis-cloud-ops.vercel.app/#
+
 Plataforma SaaS B2B desenvolvida para proteger a disponibilidade de operações digitais, monitorar APIs e checkouts em tempo real e trazer clareza financeira sobre custos de infraestrutura Cloud e Inteligência Artificial.
 
 Construído com arquitetura moderna, isolamento multi-empresa em banco de dados e automação nativa em nuvem, o **Aegis Cloud Ops** reúne em um único painel executivo tudo o que empresas, e-commerces e agências de TI precisam para detectar falhas antes que impactem o faturamento.
