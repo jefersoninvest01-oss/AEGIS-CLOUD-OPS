@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "./supabaseClient";
 import {
-  RECURSOS_SANDBOX,
   analisarRecomendacao,
   parseFaturaCSV,
   carregarDadosFinOps,
@@ -11,7 +10,7 @@ import {
 
 export default function FinOpsPanel() {
   const [user, setUser] = useState(null);
-  const [recursos, setRecursos] = useState(RECURSOS_SANDBOX);
+  const [recursos, setRecursos] = useState([]);
   const [conexoes, setConexoes] = useState([]);
   const [mensagem, setMensagem] = useState(null);
   const [filtro, setFiltro] = useState("TODOS");
@@ -32,7 +31,7 @@ export default function FinOpsPanel() {
   const [custoManual, setCustoManual] = useState("");
 
   useEffect(() => {
-    fetch("https://awesomeapi.com.br")
+    fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((j) => j?.USDBRL?.bid && setCotacao(parseFloat(j.USDBRL.bid)))
       .catch(() => {});
@@ -188,45 +187,78 @@ export default function FinOpsPanel() {
         texto: "Nenhum custo válido encontrado no CSV.",
       });
 
-    if (user) {
-      const rows = itens.map((i) => ({
-        user_id: user.id,
-        resource_code: i.code,
-        provedor: i.provedor,
-        servico: i.servico,
-        squad: i.squad,
-        modelo_cobranca: i.modeloCobranca,
-        custo_mensal_usd: i.custoMensalUsd,
-        economia_potencial_usd: i.economiaPotencialUsd,
-        recomendacao: i.recomendacao,
-        origem: "CSV_IMPORT",
-      }));
-      const { data } = await supabase
-        .from("finops_resources")
-        .insert(rows)
-        .select();
-      if (data) {
-        setRecursos((prev) => [
-          ...data.map((r) => ({
-            ...r,
-            custoMensalUsd: Number(r.custo_mensal_usd),
-            economiaPotencialUsd: Number(r.economia_potencial_usd),
-            modeloCobranca: r.modelo_cobranca,
-          })),
-          ...prev.filter((p) => p.origem !== "DEMO"),
-        ]);
-      }
-    } else {
-      setRecursos((prev) => [
-        ...itens,
-        ...prev.filter((p) => p.origem !== "DEMO"),
-      ]);
+    const totalAuditado = itens.reduce((a, i) => a + i.custoMensalUsd, 0);
+
+    // Mostra imediatamente a fatura importada: o total exibido é o total
+    // deste arquivo, sem itens de demonstração e sem somar faturas antigas.
+    setRecursos(itens);
+    setFiltro("TODOS");
+    if (fileRef.current) fileRef.current.value = "";
+
+    if (!user) {
+      return setMensagem({
+        tipo: "warn",
+        texto: `${itens.length} itens auditados de "${file.name}" — total ${usd(totalAuditado)}. Faça login para salvar esta auditoria.`,
+      });
+    }
+
+    // Substitui a auditoria CSV anterior salva, para recarregar a página
+    // não somar esta fatura com importações antigas.
+    const { error: erroLimpeza } = await supabase
+      .from("finops_resources")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("origem", "CSV_IMPORT");
+    if (erroLimpeza) {
+      return setMensagem({
+        tipo: "warn",
+        texto: `${itens.length} itens auditados de "${file.name}" — total ${usd(totalAuditado)}. A auditoria está na tela, mas não foi salva: ${erroLimpeza.message}`,
+      });
+    }
+
+    const rows = itens.map((i) => ({
+      user_id: user.id,
+      resource_code: i.code,
+      provedor: i.provedor,
+      servico: i.servico,
+      squad: i.squad,
+      modelo_cobranca: i.modeloCobranca,
+      custo_mensal_usd: i.custoMensalUsd,
+      economia_potencial_usd: i.economiaPotencialUsd,
+      recomendacao: i.recomendacao,
+      origem: "CSV_IMPORT",
+    }));
+    const { data, error: erroInsert } = await supabase
+      .from("finops_resources")
+      .insert(rows)
+      .select();
+    if (erroInsert) {
+      return setMensagem({
+        tipo: "warn",
+        texto: `${itens.length} itens auditados de "${file.name}" — total ${usd(totalAuditado)}. A auditoria está na tela, mas não foi salva: ${erroInsert.message}`,
+      });
+    }
+
+    if (data?.length) {
+      setRecursos(
+        data.map((r) => ({
+          id: r.id,
+          provedor: r.provedor,
+          servico: r.servico,
+          squad: r.squad,
+          modeloCobranca: r.modelo_cobranca,
+          custoMensalUsd: Number(r.custo_mensal_usd),
+          economiaPotencialUsd: Number(r.economia_potencial_usd),
+          recomendacao: r.recomendacao,
+          otimizado: r.otimizado,
+          origem: r.origem,
+        })),
+      );
     }
     setMensagem({
       tipo: "ok",
-      texto: `${itens.length} itens importados e auditados de "${file.name}"!`,
+      texto: `${itens.length} itens importados e auditados de "${file.name}" — total ${usd(totalAuditado)}.`,
     });
-    if (fileRef.current) fileRef.current.value = "";
   }
 
   function baixarExemploCSV() {
@@ -940,6 +972,20 @@ export default function FinOpsPanel() {
         ))}
       </div>
 
+      {recursos.length === 0 && (
+        <div
+          style={{
+            ...box,
+            marginBottom: "12px",
+            textAlign: "center",
+            color: "#94a3b8",
+            fontSize: "13px",
+          }}
+        >
+          Nenhuma fatura importada ainda. Importe um CSV da AWS, Google Cloud
+          ou Azure para auditar o custo real em reais.
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         {recursos
           .filter((r) => filtro === "TODOS" || r.provedor === filtro)
