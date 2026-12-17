@@ -51,6 +51,7 @@ export default function App() {
   const [urlAlvo, setUrlAlvo] = useState("")
   const [categoriaUrl, setCategoriaUrl] = useState("Site / Checkout")
   const [limiteMs, setLimiteMs] = useState(700)
+  const [alertWebhookUrl, setAlertWebhookUrl] = useState("")
   const [whatsAlerta, setWhatsAlerta] = useState("")
   const [cadastrando, setCadastrando] = useState(false)
   const [erroAcaoMonitor, setErroAcaoMonitor] = useState("")
@@ -87,6 +88,10 @@ export default function App() {
   async function handleCadastrarEndpoint(e) {
     e.preventDefault()
     if (!nomeUrl.trim() || !urlAlvo.trim()) return
+    if (alertWebhookUrl.trim() && !/^https:\/\//i.test(alertWebhookUrl.trim())) {
+      setErroAcaoMonitor("A URL de alerta precisa começar com https://")
+      return
+    }
     setCadastrando(true)
     setErroAcaoMonitor("")
     try {
@@ -96,9 +101,11 @@ export default function App() {
         categoria: categoriaUrl,
         limiteMs: Number(limiteMs) || 700,
         slaAlvo: 99.9,
+        alertWebhookUrl: alertWebhookUrl.trim(),
       })
       setNomeUrl("")
       setUrlAlvo("")
+      setAlertWebhookUrl("")
     } catch (error) {
       setErroAcaoMonitor(`Não foi possível cadastrar o endpoint: ${error.message}`)
     } finally {
@@ -315,6 +322,11 @@ export default function App() {
               <div>
                 <label style={{ display: "block", fontSize: "11.5px", color: "#94a3b8", marginBottom: "5px" }}>Alerta Latência Máx (ms)</label>
                 <input type="number" min="100" max="5000" value={limiteMs} onChange={(e) => setLimiteMs(e.target.value)} style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
+              </div>
+              <div>
+                <label style={{ display: "block", fontSize: "11.5px", color: "#94a3b8", marginBottom: "5px" }}>URL de alerta (webhook, opcional)</label>
+                <input type="url" placeholder="https://sua-automacao.com/alerta" value={alertWebhookUrl} onChange={(e) => setAlertWebhookUrl(e.target.value)} style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
+                <div style={{ fontSize: "11px", color: "#64748b", marginTop: "5px", lineHeight: 1.4 }}>Recebe aviso automático quando cair ou voltar. Pode integrar WhatsApp, Slack ou outra automação.</div>
               </div>
               <button type="submit" disabled={cadastrando} style={{ padding: "11px 16px", borderRadius: "8px", border: "none", background: "#10b981", color: "#050811", fontWeight: 800, cursor: "pointer" }}>
                 {cadastrando ? "Salvando na Nuvem..." : "+ Monitorar Endpoint"}

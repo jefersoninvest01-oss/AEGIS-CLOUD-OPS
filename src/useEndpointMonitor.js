@@ -202,6 +202,7 @@ export function useEndpointMonitor(usuario = null) {
                         categoria: row.categoria,
                         slaAlvo: Number(row.sla_alvo || 99.9),
                         limiteMs: Number(row.limite_ms || 700),
+                        alertWebhookUrl: row.alert_webhook_url || "",
                         sslValido: row.url.startsWith("https://"),
                         status: "ONLINE",
                         latenciaAtual: 120,
@@ -288,9 +289,12 @@ export function useEndpointMonitor(usuario = null) {
         return () => clearInterval(interval)
     }, [autoScan, auditarTodos])
 
-    async function adicionarMonitor({ nome, url, categoria, limiteMs, slaAlvo }) {
+    async function adicionarMonitor({ nome, url, categoria, limiteMs, slaAlvo, alertWebhookUrl }) {
         let urlFormatada = url.trim()
         if (!/^https?:\/\//i.test(urlFormatada)) urlFormatada = `https://${urlFormatada}`
+
+        const webhook = String(alertWebhookUrl || "").trim()
+        if (webhook && !/^https:\/\//i.test(webhook)) throw new Error("A URL de alerta precisa começar com https://")
 
         let idGerado = `MON-${Math.floor(100 + Math.random() * 899)}`
 
@@ -304,6 +308,7 @@ export function useEndpointMonitor(usuario = null) {
                     categoria: categoria || "Site / Checkout",
                     sla_alvo: Number(slaAlvo || 99.9),
                     limite_ms: Number(limiteMs || 700),
+                    alert_webhook_url: webhook || null,
                 })
                 .select()
                 .single()
@@ -319,6 +324,7 @@ export function useEndpointMonitor(usuario = null) {
             categoria: categoria || "Site / Checkout",
             slaAlvo: Number(slaAlvo || 99.9),
             limiteMs: Number(limiteMs || 700),
+            alertWebhookUrl: webhook,
             sslValido: urlFormatada.startsWith("https://"),
             status: "ONLINE",
             latenciaAtual: 0,
