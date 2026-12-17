@@ -11,7 +11,7 @@ export default function AIOpsCopilotPanel({
     {
       autor: "ia",
       texto:
-        "Olá! Sou o assistente demonstrativo do Aegis. Posso montar rascunhos a partir dos dados exibidos no console. As recomendações FinOps são exemplos e não substituem uma análise conectada às suas contas cloud.",
+        "Olá! Sou o Assistente Aegis . Posso montar rascunhos a partir dos dados exibidos no console. As recomendações FinOps são exemplos e não substituem uma análise conectada às suas contas cloud.",
     },
   ])
   const [inputCmd, setInputCmd] = useState("")

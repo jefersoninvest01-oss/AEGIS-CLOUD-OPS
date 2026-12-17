@@ -1,4 +1,4 @@
-@import url('https://googleapis.com');
+@import url("https://googleapis.com");
 
 :root {
   --bg-obsidian: #030712;
@@ -27,13 +27,29 @@ body {
   overflow-x: hidden;
   background-color: var(--bg-obsidian);
   background-image:
-    radial-gradient(circle at 15% 0%, rgba(56, 189, 248, 0.14) 0%, transparent 45%),
-    radial-gradient(circle at 88% 12%, rgba(16, 185, 129, 0.09) 0%, transparent 40%),
+    radial-gradient(
+      circle at 15% 0%,
+      rgba(56, 189, 248, 0.14) 0%,
+      transparent 45%
+    ),
+    radial-gradient(
+      circle at 88% 12%,
+      rgba(16, 185, 129, 0.09) 0%,
+      transparent 40%
+    ),
     linear-gradient(rgba(30, 41, 59, 0.18) 1px, transparent 1px),
     linear-gradient(90deg, rgba(30, 41, 59, 0.18) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+  background-size:
+    100% 100%,
+    100% 100%,
+    40px 40px,
+    40px 40px;
   color: var(--text-main);
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    "Plus Jakarta Sans",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
   font-weight: 400;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -60,7 +76,7 @@ b {
 .mono-metric,
 code,
 pre {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: "JetBrains Mono", monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -70,7 +86,10 @@ pre {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
-  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease,
+    transform 0.2s ease;
 }
 
 .aegis-card:hover {
@@ -82,7 +101,11 @@ button {
   font-family: inherit;
   font-weight: 600;
   letter-spacing: -0.01em;
-  transition: transform 0.18s ease, box-shadow 0.22s ease, filter 0.2s ease, border-color 0.2s ease;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.22s ease,
+    filter 0.2s ease,
+    border-color 0.2s ease;
 }
 
 button:hover:not(:disabled) {
@@ -101,7 +124,9 @@ textarea {
   font-family: inherit;
   font-weight: 400;
   max-width: 100%;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 input:focus,
@@ -240,7 +265,7 @@ select:focus {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 
-  .aegis-monitor-metrics>div:last-child {
+  .aegis-monitor-metrics > div:last-child {
     grid-column: 1 / -1;
   }
 
@@ -249,11 +274,9 @@ select:focus {
     flex-direction: column;
     gap: 8px;
   }
-
 }
 
 @keyframes pulseLive {
-
   0%,
   100% {
     opacity: 1;
@@ -293,7 +316,6 @@ select:focus {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--cyan-primary);
-
 }
 
 .plan-card {
@@ -307,7 +329,8 @@ select:focus {
   flex-direction: column;
   justify-content: space-between;
   cursor: pointer;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.24s ease,
     box-shadow 0.28s ease,
     background 0.24s ease;
@@ -322,7 +345,11 @@ select:focus {
 
 .plan-card.selected {
   border: 2px solid #38bdf8;
-  background: linear-gradient(180deg, rgba(14, 116, 144, 0.22) 0%, rgba(15, 23, 42, 0.96) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(14, 116, 144, 0.22) 0%,
+    rgba(15, 23, 42, 0.96) 100%
+  );
   box-shadow: 0 22px 50px -10px rgba(56, 189, 248, 0.38);
   transform: translateY(-4px);
 }

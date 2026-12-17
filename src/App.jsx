@@ -51,7 +51,7 @@ export default function App() {
   const [urlAlvo, setUrlAlvo] = useState("")
   const [categoriaUrl, setCategoriaUrl] = useState("Site / Checkout")
   const [limiteMs, setLimiteMs] = useState(700)
-  const [whatsAlerta, setWhatsAlerta] = useState("71984765758")
+  const [whatsAlerta, setWhatsAlerta] = useState("")
   const [cadastrando, setCadastrando] = useState(false)
   const [erroAcaoMonitor, setErroAcaoMonitor] = useState("")
 
@@ -67,7 +67,10 @@ export default function App() {
     if (!mostrarLogin) {
       return (
         <>
-          <LandingPage onAbrirLogin={() => setMostrarLogin(true)} />
+          <LandingPage
+            onAcessarSistema={() => setMostrarLogin(true)}
+            onAbrirCheckout={() => setMostrarLogin(true)}
+          />
           <AegisMasterAgent onAbrirLogin={() => setMostrarLogin(true)} />
         </>
       )
@@ -91,7 +94,7 @@ export default function App() {
         nome: nomeUrl,
         url: urlAlvo,
         categoria: categoriaUrl,
-        limiteMs,
+        limiteMs: Number(limiteMs) || 700,
         slaAlvo: 99.9,
       })
       setNomeUrl("")
@@ -105,6 +108,10 @@ export default function App() {
 
   function dispararAlertaWhatsApp(incidente) {
     const digitos = whatsAlerta.replace(/\D/g, "")
+    if (!digitos) {
+      setErroAcaoMonitor("Informe o WhatsApp de plantão antes de notificar o incidente.")
+      return
+    }
     const numero = digitos.startsWith("55") ? digitos : `55${digitos}`
     const texto =
       `🚨 ALERTA CRÍTICO - AEGIS CLOUD OPS\n` +
@@ -114,7 +121,7 @@ export default function App() {
       `Endpoint: ${incidente.url}\n` +
       `Diagnóstico: ${incidente.tipo}\n` +
       `Horário Detecção: ${incidente.hora}`
-    window.open("https://wa.me" + numero + "?text=" + encodeURIComponent(texto), "_blank")
+    window.open("https://wa.me/" + numero + "?text=" + encodeURIComponent(texto), "_blank")
   }
 
   function exportarRelatorioSLA() {
@@ -133,6 +140,7 @@ export default function App() {
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    URL.revokeObjectURL(link.href)
   }
 
   const incidentesAbertos = incidentes.filter((i) => !i.resolvido)
@@ -240,7 +248,7 @@ export default function App() {
 
         {!supabaseConfigurado && (
           <div role="note" style={{ padding: "12px 14px", marginBottom: "18px", borderRadius: "10px", background: "rgba(250, 204, 21, 0.08)", border: "1px solid rgba(250, 204, 21, 0.4)", color: "#fde68a", fontSize: "13px" }}>
-            Modo local: as verificações de demonstração ocorrem no navegador e não continuam quando o console é fechado.
+            Modo local: as verificações ocorrem no navegador e não continuam quando o console é fechado.
           </div>
         )}
         {supabaseConfigurado && usuario.id !== "demo-local" && (
@@ -394,7 +402,7 @@ export default function App() {
               <h3 style={{ margin: 0 }}>Central de Incidentes & Escalonamento WhatsApp</h3>
               <div className="aegis-incident-contact" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <span style={{ fontSize: "12px", color: "#94a3b8" }}>WhatsApp Plantão SRE:</span>
-                <input type="text" value={whatsAlerta} onChange={(e) => setWhatsAlerta(e.target.value)} style={{ padding: "7px 10px", borderRadius: "6px", border: "1px solid #334155", background: "#050811", color: "#fff", width: "140px", fontSize: "12.5px" }} />
+                <input type="text" placeholder="DDD + número" value={whatsAlerta} onChange={(e) => setWhatsAlerta(e.target.value)} style={{ padding: "7px 10px", borderRadius: "6px", border: "1px solid #334155", background: "#050811", color: "#fff", width: "140px", fontSize: "12.5px" }} />
               </div>
             </div>
 

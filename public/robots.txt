@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://aegis-cloud-ops.vercel.app/sitemap.xml
