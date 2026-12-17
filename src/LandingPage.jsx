@@ -1,4 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const LINKS_PAGAMENTO = {
+  "Starter Guard": {
+    pix: "https://mpago.la/2z8mzug",
+    cartao: "https://mpago.la/2cAE37q",
+  },
+  "Growth SRE & FinOps": {
+    pix: "https://mpago.la/299UpNS",
+    cartao: "https://mpago.la/2bcjLDc",
+  },
+  Enterprise: {
+    pix: "https://mpago.la/2A1nXYC",
+    cartao: "https://mpago.la/26ssA9j",
+  },
+};
 
 export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
   const [urlTeste, setUrlTeste] = useState("");
@@ -16,6 +31,7 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
   const [empresaLead, setEmpresaLead] = useState("");
   const [telefoneLead, setTelefoneLead] = useState("");
   const [leadEnviado, setLeadEnviado] = useState(false);
+  const [checkoutAberto, setCheckoutAberto] = useState(false);
 
   const [faqAberto, setFaqAberto] = useState(0);
 
@@ -73,13 +89,17 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
 
   function selecionarPlano(nomePlano) {
     setPlanoSelecionado(nomePlano);
-    if (onAbrirCheckout) {
-      onAbrirCheckout(nomePlano);
-      return;
-    }
-    const el = document.getElementById("contato-comercial");
-    if (el) el.scrollIntoView({ behavior: "smooth" });
+    setCheckoutAberto(true);
   }
+
+  useEffect(() => {
+    if (!checkoutAberto) return undefined;
+    function fecharComEscape(evento) {
+      if (evento.key === "Escape") setCheckoutAberto(false);
+    }
+    document.addEventListener("keydown", fecharComEscape);
+    return () => document.removeEventListener("keydown", fecharComEscape);
+  }, [checkoutAberto]);
 
   return (
     <div
@@ -843,6 +863,83 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
           )}
         </div>
       </section>
+
+      {checkoutAberto && LINKS_PAGAMENTO[planoSelecionado] && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="checkout-titulo"
+          onClick={() => setCheckoutAberto(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 100,
+            background: "rgba(2, 6, 23, 0.82)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "20px",
+          }}
+        >
+          <div
+            onClick={(evento) => evento.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: "480px",
+              padding: "28px",
+              borderRadius: "16px",
+              background: "#0f172a",
+              border: "1px solid rgba(56, 189, 248, 0.45)",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.45)",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "16px" }}>
+              <div>
+                <h3 id="checkout-titulo" style={{ margin: "0 0 8px", fontSize: "22px", fontWeight: 800, color: "#fff" }}>
+                  Assinar {planoSelecionado}
+                </h3>
+                <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.6, color: "#94a3b8" }}>
+                  Escolha como pagar no Mercado Pago. O Pix é um pagamento
+                  avulso e não renova automaticamente; o cartão é recorrente.
+                </p>
+              </div>
+              <button
+                type="button"
+                autoFocus
+                aria-label="Fechar escolha de pagamento"
+                onClick={() => setCheckoutAberto(false)}
+                style={{ border: "1px solid #334155", background: "#050811", color: "#f8fafc", borderRadius: "8px", width: "36px", height: "36px", fontSize: "18px", cursor: "pointer", flexShrink: 0 }}
+              >
+                ×
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gap: "12px", marginTop: "22px" }}>
+              <a
+                href={LINKS_PAGAMENTO[planoSelecionado].pix}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: "block", padding: "14px", borderRadius: "10px", background: "#10b981", color: "#050811", fontWeight: 800, fontSize: "14px", textAlign: "center", textDecoration: "none" }}
+              >
+                Pagar com Pix
+              </a>
+              <a
+                href={LINKS_PAGAMENTO[planoSelecionado].cartao}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: "block", padding: "14px", borderRadius: "10px", border: "1px solid #38bdf8", background: "#050811", color: "#f8fafc", fontWeight: 800, fontSize: "14px", textAlign: "center", textDecoration: "none" }}
+              >
+                Cartão recorrente
+              </a>
+            </div>
+
+            <p style={{ margin: "18px 0 0", fontSize: "12.5px", lineHeight: 1.6, color: "#94a3b8" }}>
+              Após pagar, envie o plano, o e-mail da conta e o comprovante
+              para a equipe confirmar e ativar seu acesso manualmente.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* RODAPÉ */}
       <footer style={{ padding: "28px 20px", borderTop: "1px solid #1e293b", textAlign: "center", fontSize: "12.5px", color: "#64748b" }}>
