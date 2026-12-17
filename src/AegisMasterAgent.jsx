@@ -31,7 +31,7 @@ const BASE_CONHECIMENTO = [
       "• Trial Explorer: R$ 0 por 7 dias, sem cartão. Clique em Acessar Console para criar uma conta.\n" +
       "• Starter Guard: R$ 147,00/mês — Pix https://mpago.la/2z8mzug | Cartão recorrente https://mpago.la/2cAE37q\n" +
       "• Growth SRE & FinOps: R$ 497,00/mês — Pix https://mpago.la/299UpNS | Cartão recorrente https://mpago.la/2bcjLDc\n" +
-      "• Enterprise: R$ 1.297,00/mês — Pix https://mpago.la/2A1nXYC | Cartão recorrente https://mpago.la/26ssA9j\n\n" +
+      "• Enterprise: R$ 1.290,00/mês — Pix https://mpago.la/2A1nXYC | Cartão recorrente https://mpago.la/26ssA9j\n\n" +
       "Os links levam ao checkout do Mercado Pago. O site não confirma pagamentos nem ativa planos automaticamente; a ativação é confirmada pela equipe após o pagamento.",
   },
   {

@@ -704,7 +704,7 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
             },
             {
               nome: "Enterprise",
-              preco: "R$ 1.297",
+              preco: "R$ 1.290",
               periodo: "/mês",
               destaque: false,
               descricao: "Volume maior, múltiplas contas e suporte prioritário para operações em escala.",
