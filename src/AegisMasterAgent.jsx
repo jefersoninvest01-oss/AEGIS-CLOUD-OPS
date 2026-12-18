@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { limparTexto, verificarRateLimit } from "./security";
 
 const WEB3FORMS_KEY = "47b2d5b5-74e0-4f42-8499-b7408c00efed";
 const WHATSAPP_GESTOR = "5571984765758";
@@ -229,6 +230,8 @@ export default function AegisMasterAgent({ onAbrirLogin }) {
     e.preventDefault();
     if (!nomeCliente.trim() || !contatoCliente.trim()) return;
 
+    const limiteGestor = verificarRateLimit("formulario-gestor", 5, 10 * 60 * 1000);
+    if (!limiteGestor.ok) { setStatusEscalonamento(`Muitos envios seguidos. Aguarde ${limiteGestor.esperaSeg}s.`); return; }
     setEnviandoGestor(true);
     const protocolo = `ESC-${Date.now().toString().slice(-6)}`;
     const dossie =
@@ -244,12 +247,13 @@ export default function AegisMasterAgent({ onAbrirLogin }) {
 
     try {
       const formData = new FormData();
+      formData.append("botcheck", "");
       formData.append("access_key", WEB3FORMS_KEY);
       formData.append(
         "subject",
         `[Aegis AI Master] Escalonamento ${protocolo} - ${nomeCliente}`,
       );
-      formData.append("name", nomeCliente);
+      formData.append("name", limparTexto(nomeCliente, 120));
       formData.append("message", dossie);
 
       const response = await fetch("https://api.web3forms.com/submit", {

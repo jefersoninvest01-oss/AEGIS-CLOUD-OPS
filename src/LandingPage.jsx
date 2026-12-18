@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { validarUrlPublica, verificarRateLimit } from "./security";
 
 const LINKS_PAGAMENTO = {
   "Starter Guard": {
@@ -46,9 +47,17 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
     const alvo = urlTeste.trim();
     if (!alvo) return;
 
-    let urlFormatada = alvo;
-    if (!/^https?:\/\//i.test(urlFormatada)) {
-      urlFormatada = "https://" + urlFormatada;
+    let urlFormatada;
+    try {
+      urlFormatada = validarUrlPublica(alvo);
+    } catch (erroUrl) {
+      setResultadoTeste({ status: "OFFLINE", url: alvo, latenciaMs: 0, ssl: "URL inválida", mensagem: erroUrl.message });
+      return;
+    }
+    const limiteTeste = verificarRateLimit("diagnostico", 10, 5 * 60 * 1000);
+    if (!limiteTeste.ok) {
+      setResultadoTeste({ status: "OFFLINE", url: urlFormatada, latenciaMs: 0, ssl: "Aguarde", mensagem: `Muitos testes seguidos. Aguarde ${limiteTeste.esperaSeg}s.` });
+      return;
     }
 
     setTestando(true);

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react"
 import { supabase, supabaseConfigurado } from "./supabaseClient"
+import { limparTexto, validarUrlPublica } from "./security"
 
 const CHAVE_STORAGE = "aegis_cloud_ops_monitors_v1"
 const URL_AWESOMEAPI_ANTIGA = "https://awesomeapi.com.br"
@@ -290,11 +291,13 @@ export function useEndpointMonitor(usuario = null) {
     }, [autoScan, auditarTodos])
 
     async function adicionarMonitor({ nome, url, categoria, limiteMs, slaAlvo, alertWebhookUrl }) {
-        let urlFormatada = url.trim()
-        if (!/^https?:\/\//i.test(urlFormatada)) urlFormatada = `https://${urlFormatada}`
-
-        const webhook = String(alertWebhookUrl || "").trim()
-        if (webhook && !/^https:\/\//i.test(webhook)) throw new Error("A URL de alerta precisa começar com https://")
+        const urlFormatada = validarUrlPublica(url)
+        const webhookBruto = String(alertWebhookUrl || "").trim()
+        const webhook = webhookBruto ? validarUrlPublica(webhookBruto, { somenteHttps: true }) : ""
+        const nomeLimpo = limparTexto(nome, 120)
+        if (!nomeLimpo) throw new Error("Informe o nome do monitor.")
+        const limiteSeguro = Math.min(30000, Math.max(100, Number(limiteMs) || 700))
+        const slaSeguro = Math.min(100, Math.max(90, Number(slaAlvo) || 99.9))
 
         let idGerado = `MON-${Math.floor(100 + Math.random() * 899)}`
 
@@ -303,11 +306,11 @@ export function useEndpointMonitor(usuario = null) {
                 .from("endpoints")
                 .insert({
                     user_id: usuario.id,
-                    nome: nome.trim(),
+                    nome: nomeLimpo,
                     url: urlFormatada,
-                    categoria: categoria || "Site / Checkout",
-                    sla_alvo: Number(slaAlvo || 99.9),
-                    limite_ms: Number(limiteMs || 700),
+                    categoria: limparTexto(categoria, 60) || "Site / Checkout",
+                    sla_alvo: slaSeguro,
+                    limite_ms: limiteSeguro,
                     alert_webhook_url: webhook || null,
                 })
                 .select()
@@ -319,11 +322,11 @@ export function useEndpointMonitor(usuario = null) {
 
         const novoBase = {
             id: idGerado,
-            nome: nome.trim(),
+            nome: nomeLimpo,
             url: urlFormatada,
-            categoria: categoria || "Site / Checkout",
-            slaAlvo: Number(slaAlvo || 99.9),
-            limiteMs: Number(limiteMs || 700),
+            categoria: limparTexto(categoria, 60) || "Site / Checkout",
+            slaAlvo: slaSeguro,
+            limiteMs: limiteSeguro,
             alertWebhookUrl: webhook,
             sslValido: urlFormatada.startsWith("https://"),
             status: "ONLINE",

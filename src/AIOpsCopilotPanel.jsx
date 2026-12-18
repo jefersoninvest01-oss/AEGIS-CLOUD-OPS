@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { limparTexto, verificarRateLimit } from "./security"
 
 const WEB3FORMS_KEY = "47b2d5b5-74e0-4f42-8499-b7408c00efed"
 
@@ -98,17 +99,20 @@ export default function AIOpsCopilotPanel({
     if (canalEnvio === "whatsapp") {
       const digitos = destinoContato.replace(/\D/g, "")
       const numFinal = digitos.startsWith("55") ? digitos : `55${digitos}`
-      window.open("https://wa.me" + numFinal + "?text=" + encodeURIComponent(textoFormatado), "_blank")
+      window.open("https://wa.me/" + numFinal + "?text=" + encodeURIComponent(textoFormatado), "_blank", "noopener,noreferrer")
       setFeedbackEnvio(`✓ Documento aberto no WhatsApp para ${nomeEmpresaCliente}!`)
       return
     }
 
+    const limiteEnvio = verificarRateLimit("formulario-email", 5, 10 * 60 * 1000)
+    if (!limiteEnvio.ok) { setFeedbackEnvio(`Muitos envios seguidos. Aguarde ${limiteEnvio.esperaSeg}s.`); return }
     setEnviando(true)
     try {
       const formData = new FormData()
+      formData.append("botcheck", "")
       formData.append("access_key", WEB3FORMS_KEY)
       formData.append("subject", `[Aegis Cloud Ops] ${documento.titulo} - ${nomeEmpresaCliente}`)
-      formData.append("name", nomeEmpresaCliente)
+      formData.append("name", limparTexto(nomeEmpresaCliente, 120))
       formData.append("email", destinoContato.trim())
       formData.append("message", textoFormatado)
 

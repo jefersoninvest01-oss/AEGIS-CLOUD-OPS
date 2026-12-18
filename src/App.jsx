@@ -128,7 +128,7 @@ export default function App() {
       `Endpoint: ${incidente.url}\n` +
       `Diagnóstico: ${incidente.tipo}\n` +
       `Horário Detecção: ${incidente.hora}`
-    window.open("https://wa.me/" + numero + "?text=" + encodeURIComponent(texto), "_blank")
+    window.open("https://wa.me/" + numero + "?text=" + encodeURIComponent(texto), "_blank", "noopener,noreferrer")
   }
 
   function exportarRelatorioSLA() {

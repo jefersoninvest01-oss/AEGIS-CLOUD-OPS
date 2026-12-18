@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { supabase, supabaseConfigurado } from "./supabaseClient"
+import { emailValido, limparTexto, verificarRateLimit } from "./security"
 
 export default function AuthScreen({ onAutenticado, onVoltar }) {
   const [modo, setModo] = useState("login")
@@ -15,6 +16,12 @@ export default function AuthScreen({ onAutenticado, onVoltar }) {
     setErro("")
     setAviso("")
 
+    const emailLimpo = email.trim().toLowerCase()
+    if (!emailValido(emailLimpo)) { setErro("Informe um e-mail válido."); return }
+    if (senha.length < 6 || senha.length > 128) { setErro("A senha deve ter entre 6 e 128 caracteres."); return }
+    const limite = verificarRateLimit(modo === "cadastro" ? "cadastro" : "login", modo === "cadastro" ? 3 : 8, 10 * 60 * 1000)
+    if (!limite.ok) { setErro(`Muitas tentativas. Aguarde ${limite.esperaSeg}s e tente de novo.`); return }
+
     if (!supabaseConfigurado) {
       onAutenticado({
         id: "demo-local",
@@ -28,19 +35,19 @@ export default function AuthScreen({ onAutenticado, onVoltar }) {
     try {
       if (modo === "cadastro") {
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: emailLimpo,
           password: senha,
-          options: { data: { empresa_nome: empresa } },
+          options: { data: { empresa_nome: limparTexto(empresa, 120) } },
         })
         if (error) throw error
         if (data?.session) {
-          onAutenticado({ id: data.user.id, email: data.user.email, empresa })
+          onAutenticado({ id: data.user.id, email: data.user.email, empresa: limparTexto(empresa, 120) })
         } else {
           setAviso("Conta criada! Verifique seu e-mail para confirmar ou faça login.")
           setModo("login")
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password: senha })
+        const { data, error } = await supabase.auth.signInWithPassword({ email: emailLimpo, password: senha })
         if (error) throw error
         onAutenticado({
           id: data.user.id,
@@ -91,18 +98,18 @@ export default function AuthScreen({ onAutenticado, onVoltar }) {
           {modo === "cadastro" && (
             <div>
               <label style={{ display: "block", fontSize: "11.5px", color: "#94a3b8", marginBottom: "4px" }}>Nome da Empresa / Organização</label>
-              <input type="text" required value={empresa} onChange={(e) => setEmpresa(e.target.value)} placeholder="Ex: Tech Salvador Ltda" style={{ width: "100%", padding: "11px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
+              <input type="text" required maxLength={120} autoComplete="organization" value={empresa} onChange={(e) => setEmpresa(e.target.value)} placeholder="Ex: Tech Salvador Ltda" style={{ width: "100%", padding: "11px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
             </div>
           )}
 
           <div>
             <label style={{ display: "block", fontSize: "11.5px", color: "#94a3b8", marginBottom: "4px" }}>E-mail Corporativo</label>
-            <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@empresa.com.br" style={{ width: "100%", padding: "11px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
+            <input type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@empresa.com.br" style={{ width: "100%", padding: "11px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
           </div>
 
           <div>
             <label style={{ display: "block", fontSize: "11.5px", color: "#94a3b8", marginBottom: "4px" }}>Senha de Acesso</label>
-            <input type="password" required minLength={6} value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="••••••••" style={{ width: "100%", padding: "11px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
+            <input type="password" required minLength={6} maxLength={128} autoComplete={modo === "cadastro" ? "new-password" : "current-password"} value={senha} onChange={(e) => setSenha(e.target.value)} placeholder="••••••••" style={{ width: "100%", padding: "11px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
           </div>
 
           <button type="submit" disabled={carregando} style={{ marginTop: "6px", padding: "12px", borderRadius: "8px", border: "none", background: "#38bdf8", color: "#050811", fontWeight: 800, fontSize: "14px", cursor: "pointer" }}>

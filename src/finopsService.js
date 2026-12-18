@@ -60,7 +60,11 @@ export function analisarRecomendacao(provedor, servico) {
 }
 
 export function parseFaturaCSV(texto, fileName, provedorPadrao) {
-  const linhas = texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  // Limites anti-abuso/DoS no navegador: fatura legítima fica bem abaixo disso.
+  if (typeof texto !== "string" || texto.length > 5 * 1024 * 1024) {
+    return { erro: "Arquivo muito grande. Envie um CSV de até 5 MB." }
+  }
+  const linhas = texto.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 5001)
   if (linhas.length < 2) return { erro: "O CSV precisa ter cabeçalho e pelo menos uma linha de custo." }
 
   const sep = linhas[0].includes(";") ? ";" : ","
@@ -77,11 +81,11 @@ export function parseFaturaCSV(texto, fileName, provedorPadrao) {
   const itens = []
   for (let i = 1; i < linhas.length; i++) {
     const cols = linhas[i].split(sep).map((c) => c.replace(/"/g, "").trim())
-    const servico = cols[idxServico]
+    const servico = String(cols[idxServico] || "").replace(/[\u0000-\u001f\u007f]/g, " ").slice(0, 200)
     const valor = parseFloat(String(cols[idxCusto] || "0").replace("$", "").replace(",", "."))
     const prov = idxProvedor !== -1 && cols[idxProvedor] ? cols[idxProvedor] : provedorPadrao
 
-    if (servico && !isNaN(valor) && valor > 0) {
+    if (servico && Number.isFinite(valor) && valor > 0 && valor <= 100000000) {
       const analise = analisarRecomendacao(prov, servico)
       itens.push({
         id: `CSV-${Date.now()}-${i}`,
