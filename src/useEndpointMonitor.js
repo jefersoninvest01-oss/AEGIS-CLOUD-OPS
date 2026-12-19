@@ -204,6 +204,7 @@ export function useEndpointMonitor(usuario = null) {
                         slaAlvo: Number(row.sla_alvo || 99.9),
                         limiteMs: Number(row.limite_ms || 700),
                         alertWebhookUrl: row.alert_webhook_url || "",
+                        alertEmailEnabled: row.alert_email_enabled !== false,
                         sslValido: row.url.startsWith("https://"),
                         status: "ONLINE",
                         latenciaAtual: 120,
@@ -290,7 +291,7 @@ export function useEndpointMonitor(usuario = null) {
         return () => clearInterval(interval)
     }, [autoScan, auditarTodos])
 
-    async function adicionarMonitor({ nome, url, categoria, limiteMs, slaAlvo, alertWebhookUrl }) {
+    async function adicionarMonitor({ nome, url, categoria, limiteMs, slaAlvo, alertWebhookUrl, alertEmailEnabled = true }) {
         const urlFormatada = validarUrlPublica(url)
         const webhookBruto = String(alertWebhookUrl || "").trim()
         const webhook = webhookBruto ? validarUrlPublica(webhookBruto, { somenteHttps: true }) : ""
@@ -312,11 +313,16 @@ export function useEndpointMonitor(usuario = null) {
                     sla_alvo: slaSeguro,
                     limite_ms: limiteSeguro,
                     alert_webhook_url: webhook || null,
+                    alert_email_enabled: alertEmailEnabled !== false,
                 })
                 .select()
                 .single()
 
-            if (error) throw error
+            if (error && /alert_email_enabled/.test(error.message || "")) {
+                const retry = await supabase.from("endpoints").insert({ user_id: usuario.id, nome: nomeLimpo, url: urlFormatada, categoria: limparTexto(categoria, 60) || "Site / Checkout", sla_alvo: slaSeguro, limite_ms: limiteSeguro, alert_webhook_url: webhook || null }).select().single()
+                if (retry.error) throw retry.error
+                if (retry.data?.id) idGerado = retry.data.id
+            } else if (error) throw error
             if (data?.id) idGerado = data.id
         }
 
@@ -328,6 +334,7 @@ export function useEndpointMonitor(usuario = null) {
             slaAlvo: slaSeguro,
             limiteMs: limiteSeguro,
             alertWebhookUrl: webhook,
+            alertEmailEnabled: alertEmailEnabled !== false,
             sslValido: urlFormatada.startsWith("https://"),
             status: "ONLINE",
             latenciaAtual: 0,
@@ -359,7 +366,11 @@ export function useEndpointMonitor(usuario = null) {
     async function removerMonitor(id) {
         if (cloudUser) {
             const { error } = await supabase.from("endpoints").delete().eq("id", id)
-            if (error) throw error
+            if (error && /alert_email_enabled/.test(error.message || "")) {
+                const retry = await supabase.from("endpoints").insert({ user_id: usuario.id, nome: nomeLimpo, url: urlFormatada, categoria: limparTexto(categoria, 60) || "Site / Checkout", sla_alvo: slaSeguro, limite_ms: limiteSeguro, alert_webhook_url: webhook || null }).select().single()
+                if (retry.error) throw retry.error
+                if (retry.data?.id) idGerado = retry.data.id
+            } else if (error) throw error
         }
         setMonitores((prev) => {
             const lista = prev.filter((m) => m.id !== id)

@@ -1,0 +1,3 @@
+export type EmailAlertInput={evento:string;nome:string;url:string;status_code:number;verificado_em:string;mensagem:string};
+export function montarEmailAlerta(i:EmailAlertInput){const caiu=i.evento==="endpoint_down";return{subject:caiu?`🚨 Aegis: ${i.nome} caiu`:`✅ Aegis: ${i.nome} voltou`,text:`${i.mensagem}\n\nServiço: ${i.nome}\nURL: ${i.url}\nStatus: HTTP ${i.status_code||"sem resposta"}\nVerificado em: ${i.verificado_em}\n\nPainel: https://aegis-cloud-ops.vercel.app/`};}
+export function transicaoAlerta(anterior:boolean|null,online:boolean){if(!online&&anterior!==false)return"endpoint_down";if(online&&anterior===false)return"endpoint_recovered";return null;}

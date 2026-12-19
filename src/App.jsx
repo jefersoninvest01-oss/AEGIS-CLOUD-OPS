@@ -82,6 +82,7 @@ export default function App() {
   const [categoriaUrl, setCategoriaUrl] = useState("Site / Checkout")
   const [limiteMs, setLimiteMs] = useState(700)
   const [alertWebhookUrl, setAlertWebhookUrl] = useState("")
+  const [alertEmailEnabled, setAlertEmailEnabled] = useState(true)
   const [whatsAlerta, setWhatsAlerta] = useState("")
   const [cadastrando, setCadastrando] = useState(false)
   const [erroAcaoMonitor, setErroAcaoMonitor] = useState("")
@@ -132,6 +133,7 @@ export default function App() {
         limiteMs: Number(limiteMs) || 700,
         slaAlvo: 99.9,
         alertWebhookUrl: alertWebhookUrl.trim(),
+        alertEmailEnabled,
       })
       setNomeUrl("")
       setUrlAlvo("")
@@ -381,6 +383,7 @@ export default function App() {
                 <input type="url" placeholder="https://sua-automacao.com/alerta" value={alertWebhookUrl} onChange={(e) => setAlertWebhookUrl(e.target.value)} style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #334155", background: "#050811", color: "#fff" }} />
                 <div style={{ fontSize: "11px", color: "#64748b", marginTop: "5px", lineHeight: 1.4 }}>Recebe aviso automático quando cair ou voltar. Pode integrar WhatsApp, Slack ou outra automação.</div>
               </div>
+              <label style={{ display: "flex", gap: "8px", alignItems: "center", color: "#cbd5e1", fontSize: "12.5px" }}><input type="checkbox" checked={alertEmailEnabled} onChange={(e) => setAlertEmailEnabled(e.target.checked)} /> Avisar por e-mail quando cair ou voltar</label>
               <button type="submit" disabled={cadastrando} style={{ padding: "11px 16px", borderRadius: "8px", border: "none", background: "#10b981", color: "#050811", fontWeight: 800, cursor: "pointer" }}>
                 {cadastrando ? "Salvando na Nuvem..." : "+ Monitorar Endpoint"}
               </button>

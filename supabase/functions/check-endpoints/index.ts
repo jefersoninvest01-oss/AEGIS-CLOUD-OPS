@@ -1,4 +1,5 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { montarEmailAlerta, transicaoAlerta } from "../_shared/emailAlert.ts";
 
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
@@ -12,6 +13,7 @@ type Endpoint = {
   url: string;
   limite_ms: number | null;
   alert_webhook_url: string | null;
+  alert_email_enabled?: boolean | null;
 };
 
 
@@ -64,10 +66,25 @@ async function enviarAlerta(endpoint: Endpoint, payload: Record<string, unknown>
   }
 }
 
+async function enviarEmailAlerta(endpoint: Endpoint, payload: Record<string, unknown>) {
+  if (endpoint.alert_email_enabled === false) return { enviado: false, motivo: "email_desativado" };
+  const apiKey = Deno.env.get("RESEND_API_KEY");
+  const from = Deno.env.get("ALERT_EMAIL_FROM");
+  if (!apiKey || !from) return { enviado: false, motivo: "email_nao_configurado" };
+  const { data, error } = await supabase.auth.admin.getUserById(endpoint.user_id);
+  const to = data?.user?.email;
+  if (error || !to) return { enviado: false, motivo: "email_dono_nao_encontrado" };
+  const { subject, text } = montarEmailAlerta(payload as never);
+  try {
+    const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ from, to: [to], subject, text }) });
+    return { enviado: r.ok, status: r.status };
+  } catch (e) { return { enviado: false, motivo: e instanceof Error ? e.message : "falha_email" }; }
+}
+
 Deno.serve(async () => {
   const { data: endpoints, error } = await supabase
     .from("endpoints")
-    .select("id,user_id,nome,url,limite_ms,alert_webhook_url")
+    .select("id,user_id,nome,url,limite_ms,alert_webhook_url,alert_email_enabled")
     .limit(500);
 
   if (error) {
@@ -139,8 +156,9 @@ Deno.serve(async () => {
     }
 
     const estadoAnterior = ultimoLog ? Boolean(ultimoLog.online) : null;
-    const caiu = !online && estadoAnterior !== false;
-    const voltou = online && estadoAnterior === false;
+    const eventoTransicao = transicaoAlerta(estadoAnterior, online);
+    const caiu = eventoTransicao === "endpoint_down";
+    const voltou = eventoTransicao === "endpoint_recovered";
     let alerta: Record<string, unknown> = {
       enviado: false,
       motivo: "sem_transicao",
@@ -151,7 +169,7 @@ Deno.serve(async () => {
       const mensagem = caiu
         ? `🚨 Aegis: ${endpoint.nome} caiu (${endpoint.url}) — HTTP ${statusCode || "sem resposta"}.`
         : `✅ Aegis: ${endpoint.nome} voltou (${endpoint.url}) — HTTP ${statusCode}.`;
-      alerta = await enviarAlerta(endpoint, {
+      const payloadAlerta = {
         evento,
         endpoint_id: endpoint.id,
         nome: endpoint.nome,
@@ -161,7 +179,9 @@ Deno.serve(async () => {
         online,
         verificado_em: verificadoEm,
         mensagem,
-      });
+      };
+      const [webhook, email] = await Promise.all([enviarAlerta(endpoint, payloadAlerta), enviarEmailAlerta(endpoint, payloadAlerta)]);
+      alerta = { enviado: Boolean(webhook.enviado || email.enviado), webhook, email };
     }
 
     resultados.push({
