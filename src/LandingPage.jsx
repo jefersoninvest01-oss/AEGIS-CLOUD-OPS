@@ -960,7 +960,14 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
         <div style={{ marginTop: "6px" }}>
           Dados isolados por empresa (RLS) • Auditoria transparente sem compartilhamento de senhas.
         </div>
+        <div style={{ marginTop: "10px", display: "flex", gap: "14px", justifyContent: "center", flexWrap: "wrap" }}>
+          <a href="/termos.html" style={{ color: "#7dd3fc" }}>Termos de Uso</a>
+          <a href="/privacidade.html" style={{ color: "#7dd3fc" }}>Privacidade e LGPD</a>
+          <a href="/confianca.html" style={{ color: "#7dd3fc" }}>Confiança e feedback</a>
+          <a href="/validacoes.html" style={{ color: "#7dd3fc" }}>Validações</a>
+        </div>
       </footer>
+      <a href="/confianca.html" style={{ position: "fixed", left: "18px", bottom: "18px", zIndex: 9998, padding: "12px 16px", borderRadius: "999px", background: "#0f172a", border: "1px solid #38bdf8", color: "#e0f2fe", fontWeight: 800, fontSize: "13px", textDecoration: "none", boxShadow: "0 12px 32px rgba(2,132,199,.35)" }}>Confiança, validações e feedback</a>
     </div>
   );
 }
