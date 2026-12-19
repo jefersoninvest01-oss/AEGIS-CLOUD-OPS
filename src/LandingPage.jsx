@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { validarUrlPublica, verificarRateLimit } from "./security";
+import { iniciarCheckoutAutomatico } from "./checkout";
 
 const LINKS_PAGAMENTO = {
   "Starter Guard": {
@@ -96,8 +97,12 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
     setLeadEnviado(true);
   }
 
-  function selecionarPlano(nomePlano) {
+  async function selecionarPlano(nomePlano) {
     setPlanoSelecionado(nomePlano);
+    const resultado = await iniciarCheckoutAutomatico(nomePlano);
+    if (resultado === "redirected") return;
+    if (resultado === "login") { onAbrirCheckout(); return; }
+    // Reserva manual enquanto o Mercado Pago nao estiver ligado:
     setCheckoutAberto(true);
   }
 
@@ -943,8 +948,7 @@ export default function LandingPage({ onAcessarSistema, onAbrirCheckout }) {
             </div>
 
             <p style={{ margin: "18px 0 0", fontSize: "12.5px", lineHeight: 1.6, color: "#94a3b8" }}>
-              Após pagar, envie o plano, o e-mail da conta e o comprovante
-              para a equipe confirmar e ativar seu acesso manualmente.
+              Após pagar por estes links de reserva, envie o plano, o e-mail da conta e o comprovante para a equipe confirmar e ativar seu acesso manualmente.
             </p>
           </div>
         </div>

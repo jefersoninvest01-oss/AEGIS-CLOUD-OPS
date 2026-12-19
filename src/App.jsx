@@ -5,12 +5,26 @@ import { supabase, supabaseConfigurado } from "./supabaseClient"
 import AuthScreen from "./AuthScreen"
 import { useEndpointMonitor } from "./useEndpointMonitor"
 import FinOpsPanel from "./FinOpsPanel"
+import { iniciarCheckoutAutomatico } from "./checkout"
 import AIOpsCopilotPanel from "./AIOpsCopilotPanel"
 
 export default function App() {
   const [usuario, setUsuario] = useState(null)
   const [verificandoSessao, setVerificandoSessao] = useState(supabaseConfigurado)
   const [mostrarLogin, setMostrarLogin] = useState(false)
+  const [assinatura, setAssinatura] = useState(null)
+
+  useEffect(() => {
+    if (!usuario || !supabaseConfigurado) return
+    const pendente = localStorage.getItem("aegis_plano_pendente")
+    if (pendente) {
+      localStorage.removeItem("aegis_plano_pendente")
+      iniciarCheckoutAutomatico(pendente)
+    }
+    supabase.from("aegis_subscriptions").select("plan,status,current_period_end")
+      .eq("user_id", usuario.id).maybeSingle()
+      .then(({ data }) => setAssinatura(data || null))
+  }, [usuario])
 
   useEffect(() => {
     if (!supabaseConfigurado) return
@@ -201,6 +215,9 @@ export default function App() {
               ● {supabaseConfigurado ? "POSTGRESQL CLOUD ATIVO" : "MODO LOCAL"}
             </div>
             <div style={{ color: "#94a3b8", wordBreak: "break-all" }}>{usuario.email}</div>
+            <div style={{ color: "#7dd3fc", marginTop: "4px" }}>
+              {assinatura ? `Plano ${assinatura.plan} ativo até ${new Date(assinatura.current_period_end).toLocaleDateString("pt-BR")}` : "Plano: Trial / sem assinatura ativa"}
+            </div>
           </div>
           <button
             type="button"

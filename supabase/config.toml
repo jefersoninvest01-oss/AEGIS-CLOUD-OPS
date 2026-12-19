@@ -2,3 +2,9 @@ project_id = "aegis-cloud-ops"
 
 [functions.check-endpoints]
 verify_jwt = false
+
+[functions.create-aegis-checkout]
+verify_jwt = true
+
+[functions.mercadopago-webhook]
+verify_jwt = false
