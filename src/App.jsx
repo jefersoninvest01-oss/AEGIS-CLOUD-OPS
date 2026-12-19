@@ -13,6 +13,22 @@ export default function App() {
   const [verificandoSessao, setVerificandoSessao] = useState(supabaseConfigurado)
   const [mostrarLogin, setMostrarLogin] = useState(false)
   const [assinatura, setAssinatura] = useState(null)
+  const [checkoutCarregando, setCheckoutCarregando] = useState(null)
+  const [erroCheckout, setErroCheckout] = useState("")
+
+  async function assinarPlano(nomePlano) {
+    setErroCheckout("")
+    setCheckoutCarregando(nomePlano)
+    try {
+      const resultado = await iniciarCheckoutAutomatico(nomePlano)
+      if (resultado === "redirected") return
+      setErroCheckout("Nao foi possivel abrir o checkout automatico agora. Tente novamente ou fale com a equipe para ativar manualmente apos o pagamento.")
+    } catch {
+      setErroCheckout("Nao foi possivel abrir o checkout automatico agora. Tente novamente ou fale com a equipe para ativar manualmente apos o pagamento.")
+    } finally {
+      setCheckoutCarregando(null)
+    }
+  }
 
   useEffect(() => {
     if (!usuario || !supabaseConfigurado) return
@@ -217,6 +233,26 @@ export default function App() {
             <div style={{ color: "#94a3b8", wordBreak: "break-all" }}>{usuario.email}</div>
             <div style={{ color: "#7dd3fc", marginTop: "4px" }}>
               {assinatura ? `Plano ${assinatura.plan} ativo até ${new Date(assinatura.current_period_end).toLocaleDateString("pt-BR")}` : "Plano: Trial / sem assinatura ativa"}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px", marginTop: "10px" }}>
+              {[
+                { nome: "Starter Guard", rotulo: "Starter Guard — R$ 147/mês" },
+                { nome: "Growth SRE & FinOps", rotulo: "Growth SRE & FinOps — R$ 497/mês" },
+                { nome: "Enterprise", rotulo: "Enterprise — R$ 1.290/mês" },
+              ].map((plano) => (
+                <button
+                  key={plano.nome}
+                  type="button"
+                  disabled={checkoutCarregando !== null}
+                  onClick={() => assinarPlano(plano.nome)}
+                  style={{ padding: "8px", borderRadius: "8px", border: "1px solid #38bdf8", background: "rgba(56, 189, 248, 0.12)", color: "#7dd3fc", fontWeight: 700, fontSize: "11.5px", cursor: checkoutCarregando ? "wait" : "pointer", opacity: checkoutCarregando && checkoutCarregando !== plano.nome ? 0.55 : 1 }}
+                >
+                  {checkoutCarregando === plano.nome ? "Abrindo checkout..." : `Assinar ${plano.rotulo}`}
+                </button>
+              ))}
+              {erroCheckout && (
+                <div role="alert" style={{ color: "#fecdd3", fontSize: "11px", lineHeight: 1.4 }}>{erroCheckout}</div>
+              )}
             </div>
           </div>
           <button
