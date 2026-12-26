@@ -11,6 +11,8 @@ import {
   dispararAlertasFinOps,
 } from "./finopsService";
 import { avaliarAlertas, periodoDe, validarConfigAlerta } from "../supabase/functions/finops-alerts/alerts.js";
+import FinOpsExtrasPanel from "./FinOpsExtrasPanel";
+import { explicarFaturaPt } from "./aegisMelhorias";
 
 export default function FinOpsPanel() {
   const [user, setUser] = useState(null);
@@ -1254,6 +1256,12 @@ export default function FinOpsPanel() {
               </div>
             );
           })}
+      </div>
+      <div style={{ marginTop: "24px", background: "#0b1220", border: "1px solid #1e293b", borderRadius: "12px", padding: "18px", color: "#e2e8f0" }}>
+        <h3>🤖 IA explicando sua fatura</h3>
+        <p>{explicarFaturaPt({ linhas: recursos.map((r) => ({ servico: r.servico, custoUsd: r.custoMensalUsd, origem: r.origem })), cotacao })}</p>
+        <FinOpsExtrasPanel recursos={recursos} cotacao={cotacao} orcamentoUsd={orcamento} periodo={periodoDe(new Date())} />
+        <p>☁️ GCP/Azure: sincronização somente leitura via token do servidor (service account / Cost Management Reader do cliente). 📱 WhatsApp: alerta pelo template Meta aprovado, com opt-in do cliente.</p>
       </div>
     </div>
   );
