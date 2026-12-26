@@ -6,7 +6,11 @@ import {
   carregarDadosFinOps,
   alternarModoAutomatico,
   dispararSincronizacaoAgora,
+  carregarConfigAlerta,
+  salvarConfigAlerta,
+  dispararAlertasFinOps,
 } from "./finopsService";
+import { avaliarAlertas, periodoDe, validarConfigAlerta } from "../supabase/functions/finops-alerts/alerts.js";
 
 export default function FinOpsPanel() {
   const [user, setUser] = useState(null);
@@ -30,6 +34,13 @@ export default function FinOpsPanel() {
   const [servManual, setServManual] = useState("");
   const [custoManual, setCustoManual] = useState("");
 
+  const [alertaEmail, setAlertaEmail] = useState("");
+  const [alertaLimiares, setAlertaLimiares] = useState([50, 80, 100]);
+  const [alertaAnomaliaPct, setAlertaAnomaliaPct] = useState(30);
+  const [alertaAnomaliaMin, setAlertaAnomaliaMin] = useState(50);
+  const [alertaAtivo, setAlertaAtivo] = useState(true);
+  const [alertaBusy, setAlertaBusy] = useState(false);
+
   useEffect(() => {
     fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -40,6 +51,16 @@ export default function FinOpsPanel() {
       const u = data?.user || null;
       setUser(u);
       if (u) {
+        setAlertaEmail(u.email || "");
+        const { data: cfgAlerta } = await carregarConfigAlerta(u.id);
+        if (cfgAlerta) {
+          setAlertaEmail(cfgAlerta.email);
+          setOrcamento(Number(cfgAlerta.orcamento_usd));
+          setAlertaLimiares(cfgAlerta.limiares || [50, 80, 100]);
+          setAlertaAnomaliaPct(Number(cfgAlerta.anomalia_pct ?? 30));
+          setAlertaAnomaliaMin(Number(cfgAlerta.anomalia_min_usd ?? 50));
+          setAlertaAtivo(Boolean(cfgAlerta.enabled));
+        }
         const { conns, resDb } = await carregarDadosFinOps(u.id);
         setConexoes(conns);
         if (resDb.length > 0) {
@@ -84,6 +105,49 @@ export default function FinOpsPanel() {
   const pctBudget =
     orcamento > 0 ? Math.min(100, (liquido / orcamento) * 100) : 0;
   const conexoesAutoAtivas = conexoes.filter((c) => c.auto_sync_enabled).length;
+
+  const configAlerta = {
+    email: alertaEmail, orcamentoUsd: orcamento, limiares: alertaLimiares,
+    anomaliaPct: Number(alertaAnomaliaPct), anomaliaMinUsd: Number(alertaAnomaliaMin),
+    enabled: alertaAtivo,
+  };
+  // Prévia local com a MESMA lógica do servidor (sem snapshot anterior aqui).
+  const previaAlertas = avaliarAlertas({
+    recursos, anterior: [], config: configAlerta, periodo: periodoDe(),
+  });
+
+  async function salvarAlertas() {
+    const v = validarConfigAlerta(configAlerta);
+    if (!v.ok) return setMensagem({ tipo: "err", texto: v.erros.join(" ") });
+    if (!user) return setMensagem({ tipo: "warn", texto: "Faça login para salvar os alertas e receber o e-mail." });
+    setAlertaBusy(true);
+    const { error } = await salvarConfigAlerta(user.id, configAlerta);
+    setAlertaBusy(false);
+    setMensagem(error
+      ? { tipo: "err", texto: "Erro ao salvar alertas: " + error.message }
+      : { tipo: "ok", texto: `Alertas salvos: orçamento ${usd(orcamento)} (limiares ${alertaLimiares.join("/") || "—"}%), anomalia ≥${alertaAnomaliaPct}% e ≥${usd(alertaAnomaliaMin)}, para ${alertaEmail}.` });
+  }
+
+  async function testarOuAvaliarAlertas(teste) {
+    if (!user) return setMensagem({ tipo: "warn", texto: "Faça login para enviar o e-mail de alerta." });
+    setAlertaBusy(true);
+    const { data, error } = await dispararAlertasFinOps({ teste });
+    setAlertaBusy(false);
+    if (error || data?.error) {
+      let detalhe = data?.error || error?.message || "Falha nos alertas.";
+      try {
+        const corpo = await error?.context?.json?.();
+        if (corpo?.error) detalhe = corpo.error;
+      } catch { /* mantém detalhe */ }
+      return setMensagem({ tipo: "warn", texto: detalhe });
+    }
+    setMensagem({ tipo: "ok", texto: teste
+      ? `E-mail de teste enviado para ${data.para}. Confira a caixa de entrada (e o spam).`
+      : data.alertas?.length
+        ? `${data.alertas.length} alerta(s) enviado(s) para ${data.para}.`
+        : `Nenhum alerta novo agora. Custo apurado ${usd(data.total_usd)}, previsão do mês ${usd(data.previsao_usd)}.${data.aviso ? " " + data.aviso : ""}` });
+  }
+
   async function conectarCloud(e) {
     e.preventDefault();
     if (!user)
@@ -92,6 +156,15 @@ export default function FinOpsPanel() {
         texto:
           "Faça login para salvar credenciais Read-Only de AWS, GCP ou Azure.",
       });
+    if (
+      provider === "AWS" &&
+      !/^arn:aws(?:-cn|-us-gov)?:iam::\d{12}:role\/[\w+=,.@/-]+$/.test(identifier.trim())
+    )
+      return setMensagem({
+        tipo: "err",
+        texto:
+          "Informe o ARN da IAM Role somente leitura (arn:aws:iam::123456789012:role/NomeDaRole). Nunca envie chave de acesso ou senha.",
+      });
     const { data, error } = await supabase
       .from("cloud_connections")
       .insert({
@@ -99,6 +172,7 @@ export default function FinOpsPanel() {
         provider,
         account_alias: alias.trim(),
         account_identifier: identifier.trim(),
+        external_id: provider === "AWS" ? `aegis-${crypto.randomUUID()}` : null,
         region,
         status: "ACTIVE",
         auto_sync_enabled: ativarAutoNoCadastro,
@@ -112,7 +186,10 @@ export default function FinOpsPanel() {
     setIdentifier("");
     setMensagem({
       tipo: "ok",
-      texto: `Credencial ${provider} salva! Status: ${ativarAutoNoCadastro ? "Pronta para ativar a sincronização somente leitura" : "Modo manual (CSV)"}.`,
+      texto:
+        provider === "AWS"
+          ? `Conexão AWS salva! ExternalId gerado: ${data.external_id}. Crie a IAM Role com esse ExternalId (instruções no cartão da conexão) e toque em Sincronizar agora.`
+          : `Conexão ${provider} salva! Sincronização automática ${provider} ainda não ativada — use o CSV por enquanto. AWS já sincroniza via IAM Role somente leitura.`,
     });
   }
 
@@ -132,22 +209,23 @@ export default function FinOpsPanel() {
     setMensagem({
       tipo: "ok",
       texto: novoEstado
-        ? `● Credencial de ${conn.account_alias} (${conn.provider}) marcada como PRONTA PARA ATIVAR A SINCRONIZAÇÃO SOMENTE LEITURA.`
+        ? `● Sincronização somente leitura ligada para ${conn.account_alias} (${conn.provider}). Toque em Sincronizar agora para buscar os custos.`
         : `○ Integração API desativada para ${conn.account_alias}. Operando via upload CSV.`,
     });
   }
 
   async function handleSincronizarAgora(conn) {
     setSincronizandoId(conn.id);
-    const { error } = await dispararSincronizacaoAgora(conn.id);
+    const { data, error } = await dispararSincronizacaoAgora(conn.id);
     setSincronizandoId(null);
 
-    if (error) {
-      return setMensagem({
-        tipo: "warn",
-        texto:
-          "Credencial Read-Only salva. Para auditar custos agora, utilize a aba '1. Importar Fatura Real (.CSV)'.",
-      });
+    if (error || data?.error) {
+      let detalhe = data?.error || error?.message || "Falha na sincronização.";
+      try {
+        const corpo = await error?.context?.json?.();
+        if (corpo?.error) detalhe = corpo.error;
+      } catch { /* mantém detalhe */ }
+      return setMensagem({ tipo: "warn", texto: detalhe });
     }
     const { resDb } = await carregarDadosFinOps(user.id);
     if (resDb.length > 0) {
@@ -166,9 +244,16 @@ export default function FinOpsPanel() {
         })),
       );
     }
+    setConexoes((prev) =>
+      prev.map((c) =>
+        c.id === conn.id
+          ? { ...c, last_synced_at: data.synced_at, sync_status: "OK", last_sync_error: null }
+          : c,
+      ),
+    );
     setMensagem({
       tipo: "ok",
-      texto: `Sincronização concluída para ${conn.account_alias}!`,
+      texto: `Sincronização AWS concluída para ${conn.account_alias}: ${data.servicos} serviços, ${usd(data.total_usd)} no mês (Cost Explorer, somente leitura).`,
     });
   }
 
@@ -376,8 +461,8 @@ export default function FinOpsPanel() {
             }}
           >
             {conexoesAutoAtivas > 0
-              ? `● PRONTO PARA ATIVAR SINCRONIZAÇÃO SOMENTE LEITURA (${conexoesAutoAtivas})`
-              : "○ AUDITORIA VIA FATURA (.CSV) • INTEGRAÇÃO READ-ONLY DISPONÍVEL"}
+              ? `● SINCRONIZAÇÃO SOMENTE LEITURA LIGADA (${conexoesAutoAtivas})`
+              : "○ AUDITORIA VIA CSV • SYNC AWS SOMENTE LEITURA DISPONÍVEL"}
           </span>
           <h2
             style={{
@@ -640,12 +725,13 @@ export default function FinOpsPanel() {
                     color: "#38bdf8",
                   }}
                 >
-                  Credencial Somente Leitura (Read-Only) Pronta para Ativação
+                  Sincronização AWS Somente Leitura (IAM Role + ExternalId)
                 </div>
                 <div style={{ fontSize: "12px", color: "#94a3b8" }}>
-                  Cadastre o identificador Read-Only da AWS, GCP ou Azure. A
-                  estrutura já fica salva e pronta para ativar a sincronização
-                  automática via API.
+                  AWS: cadastre o ARN da IAM Role somente leitura — sem
+                  chave, sem senha. O Aegis assume a role com ExternalId
+                  único e lê o Cost Explorer. GCP/Azure: por enquanto via
+                  CSV, sincronização automática na próxima fase.
                 </div>
               </div>
               <label
@@ -669,7 +755,7 @@ export default function FinOpsPanel() {
                     accentColor: "#10b981",
                   }}
                 />
-                Deixar pronta para ativar sincronização
+                Ligar sincronização automática
               </label>
             </div>
 
@@ -703,7 +789,7 @@ export default function FinOpsPanel() {
               />
               <input
                 type="text"
-                placeholder="ARN / ID Somente Leitura"
+                placeholder="ARN da IAM Role (AWS) / ID somente leitura"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 required
@@ -728,7 +814,7 @@ export default function FinOpsPanel() {
                   cursor: "pointer",
                 }}
               >
-                + Salvar Credencial Read-Only
+                + Salvar conexão somente leitura
               </button>
             </form>
 
@@ -792,9 +878,13 @@ export default function FinOpsPanel() {
                               color: ativo ? "#34d399" : "#94a3b8",
                             }}
                           >
-                            {ativo
-                              ? "● PRONTO PARA ATIVAR SINCRONIZAÇÃO SOMENTE LEITURA"
-                              : "○ SINCRONIZAÇÃO DESATIVADA (USANDO CSV)"}
+                            {!ativo
+                              ? "○ SINCRONIZAÇÃO DESATIVADA (USANDO CSV)"
+                              : c.sync_status === "OK"
+                                ? "● SINCRONIZADO (SOMENTE LEITURA)"
+                                : c.sync_status === "ERROR"
+                                  ? "● ERRO NA ÚLTIMA SINCRONIZAÇÃO"
+                                  : "● AGUARDANDO PRIMEIRA SINCRONIZAÇÃO"}
                           </span>
                         </div>
                         <div
@@ -806,7 +896,42 @@ export default function FinOpsPanel() {
                           }}
                         >
                           {c.account_identifier} • Região: {c.region}
+                          {c.external_id && (
+                            <>
+                              <br />
+                              ExternalId: {c.external_id}
+                            </>
+                          )}
+                          {c.last_synced_at && (
+                            <>
+                              <br />
+                              Última sincronização real:{" "}
+                              {new Date(c.last_synced_at).toLocaleString("pt-BR")}
+                            </>
+                          )}
+                          {c.last_sync_error && (
+                            <>
+                              <br />
+                              <span style={{ color: "#fda4af" }}>{c.last_sync_error}</span>
+                            </>
+                          )}
                         </div>
+                        {c.provider === "AWS" && c.external_id && (
+                          <details style={{ marginTop: "8px", fontSize: "11.5px", color: "#94a3b8" }}>
+                            <summary style={{ cursor: "pointer", color: "#7dd3fc", fontWeight: 700 }}>
+                              Como criar a IAM Role somente leitura na sua AWS
+                            </summary>
+                            <div style={{ marginTop: "6px", lineHeight: 1.6 }}>
+                              1) IAM → Roles → Create role → outra conta AWS (a conta do Aegis é
+                              informada na ativação) marcando <strong>Require external ID</strong> com o
+                              ExternalId acima. 2) Permissão mínima:{" "}
+                              <code>ce:GetCostAndUsage</code> e <code>ce:GetDimensionValues</code>{" "}
+                              (só leitura de custos — não altera nada na sua conta). 3) Cole o ARN da
+                              role aqui e toque em Sincronizar agora. Você pode revogar apagando a
+                              role a qualquer momento.
+                            </div>
+                          </details>
+                        )}
                       </div>
 
                       <div
@@ -834,8 +959,8 @@ export default function FinOpsPanel() {
                             }}
                           >
                             {carregando
-                              ? "Verificando..."
-                              : "↻ Testar Endpoint API"}
+                              ? "Sincronizando..."
+                              : "↻ Sincronizar agora"}
                           </button>
                         )}
                         <button
@@ -857,7 +982,7 @@ export default function FinOpsPanel() {
                         >
                           {ativo
                             ? "Desativar Sync"
-                            : "⚡ Preparar Sync Read-Only"}
+                            : "⚡ Ligar Sync Read-Only"}
                         </button>
                         <button
                           type="button"
@@ -941,6 +1066,81 @@ export default function FinOpsPanel() {
             </button>
           </form>
         )}
+      </section>
+
+      <section style={{ ...box, marginBottom: "20px" }}>
+        <div style={{ fontSize: "14px", fontWeight: 800, color: "#f8fafc" }}>
+          🔔 Alertas por e-mail — orçamento e anomalia
+        </div>
+        <div style={{ fontSize: "12px", color: "#94a3b8", margin: "4px 0 14px" }}>
+          Avisamos em {alertaLimiares.join("/") || "—"}% do orçamento, se a previsão do mês
+          estourar e quando um serviço subir ≥{alertaAnomaliaPct}% vs mês anterior.
+          Cada alerta sai 1x por mês, sem spam. Anomalia precisa do snapshot do mês
+          anterior (registrado automaticamente na primeira avaliação).
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "10px" }}>
+          <input type="email" placeholder="E-mail que recebe os alertas" value={alertaEmail}
+            onChange={(e) => setAlertaEmail(e.target.value)} style={inp} />
+          <label style={{ fontSize: "12px", color: "#cbd5e1" }}>
+            Anomalia: alta mínima (%)
+            <input type="number" min="5" max="500" value={alertaAnomaliaPct}
+              onChange={(e) => setAlertaAnomaliaPct(e.target.value)} style={{ ...inp, width: "100%", marginTop: "4px" }} />
+          </label>
+          <label style={{ fontSize: "12px", color: "#cbd5e1" }}>
+            Anomalia: valor mínimo (USD)
+            <input type="number" min="0" value={alertaAnomaliaMin}
+              onChange={(e) => setAlertaAnomaliaMin(e.target.value)} style={{ ...inp, width: "100%", marginTop: "4px" }} />
+          </label>
+          <div style={{ fontSize: "12px", color: "#cbd5e1" }}>
+            Limiares do orçamento
+            <div style={{ display: "flex", gap: "12px", marginTop: "8px" }}>
+              {[50, 80, 100].map((l) => (
+                <label key={l} style={{ display: "flex", gap: "5px", alignItems: "center", cursor: "pointer" }}>
+                  <input type="checkbox" checked={alertaLimiares.includes(l)}
+                    onChange={(e) => setAlertaLimiares(e.target.checked
+                      ? [...alertaLimiares, l].sort((a, b) => a - b)
+                      : alertaLimiares.filter((x) => x !== l))}
+                    style={{ accentColor: "#10b981" }} />
+                  {l}%
+                </label>
+              ))}
+            </div>
+          </div>
+          <label style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "12.5px", fontWeight: 700, color: alertaAtivo ? "#34d399" : "#94a3b8", cursor: "pointer" }}>
+            <input type="checkbox" checked={alertaAtivo}
+              onChange={(e) => setAlertaAtivo(e.target.checked)}
+              style={{ width: "16px", height: "16px", accentColor: "#10b981" }} />
+            Alertas ligados
+          </label>
+        </div>
+        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "14px" }}>
+          <button type="button" disabled={alertaBusy} onClick={salvarAlertas}
+            style={{ padding: "10px 16px", borderRadius: "8px", border: "none", background: "#38bdf8", color: "#050811", fontWeight: 800, cursor: "pointer" }}>
+            Salvar alertas
+          </button>
+          <button type="button" disabled={alertaBusy} onClick={() => testarOuAvaliarAlertas(true)}
+            style={{ ...inp, cursor: "pointer", fontWeight: 700, fontSize: "12px" }}>
+            Enviar e-mail de teste
+          </button>
+          <button type="button" disabled={alertaBusy} onClick={() => testarOuAvaliarAlertas(false)}
+            style={{ ...inp, cursor: "pointer", fontWeight: 700, fontSize: "12px" }}>
+            Avaliar agora
+          </button>
+        </div>
+        <div style={{ marginTop: "14px", padding: "12px", borderRadius: "10px", background: "#050811", border: "1px solid #1e293b", fontSize: "12.5px", color: "#cbd5e1" }}>
+          <strong style={{ color: "#7dd3fc" }}>Prévia com os custos atuais:</strong>{" "}
+          apurado {usd(previaAlertas.totalUsd)} de {usd(orcamento)} ({orcamento > 0 ? ((previaAlertas.totalUsd / orcamento) * 100).toFixed(0) : 0}%, só custo real — demonstração não conta) •
+          previsão do mês {usd(previaAlertas.previsao.previsaoUsd)} (estimativa)
+          {previaAlertas.alertas.length > 0 ? (
+            <ul style={{ margin: "8px 0 0", paddingLeft: "18px" }}>
+              {previaAlertas.alertas.map((a) => (
+                <li key={a.dedupeKey} style={{ color: a.limiar >= 100 ? "#fda4af" : "#fde047" }}>{a.titulo}</li>
+              ))}
+            </ul>
+          ) : (
+            <div style={{ marginTop: "6px", color: "#34d399" }}>Nenhum alerta dispararia agora.</div>
+          )}
+        </div>
       </section>
 
       <div

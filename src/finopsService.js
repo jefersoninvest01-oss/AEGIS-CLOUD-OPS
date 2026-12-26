@@ -117,7 +117,7 @@ export async function alternarModoAutomatico(connectionId, ativar) {
     .from("cloud_connections")
     .update({
       auto_sync_enabled: ativar,
-      last_synced_at: ativar ? new Date().toISOString() : undefined,
+      // last_synced_at NÃO muda aqui: só a Edge Function grava, após sync real.
     })
     .eq("id", connectionId)
     .select()
@@ -131,4 +131,35 @@ export async function dispararSincronizacaoAgora(connectionId) {
     body: { connection_id: connectionId },
   })
   return { data, error }
+}
+
+// --- Alertas FinOps (orçamento/anomalia por e-mail) ---
+export async function carregarConfigAlerta(userId) {
+  const { data, error } = await supabase
+    .from("finops_alert_settings").select("*").eq("user_id", userId).maybeSingle();
+  return { data, error };
+}
+
+export async function salvarConfigAlerta(userId, cfg) {
+  const { data, error } = await supabase
+    .from("finops_alert_settings")
+    .upsert({
+      user_id: userId,
+      email: cfg.email.trim(),
+      orcamento_usd: Number(cfg.orcamentoUsd),
+      limiares: cfg.limiares,
+      anomalia_pct: Number(cfg.anomaliaPct),
+      anomalia_min_usd: Number(cfg.anomaliaMinUsd),
+      enabled: cfg.enabled,
+      atualizado_em: new Date().toISOString(),
+    }, { onConflict: "user_id" })
+    .select().single();
+  return { data, error };
+}
+
+export async function dispararAlertasFinOps({ teste = false } = {}) {
+  const { data, error } = await supabase.functions.invoke("finops-alerts", {
+    body: { teste },
+  });
+  return { data, error };
 }
